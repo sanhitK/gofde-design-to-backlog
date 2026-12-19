@@ -1,0 +1,576 @@
+{
+ "file_key": "zfkISUpUXWJ0c0BGwW6owZ",
+ "name": "Untitled",
+ "version": "2434491539081264882",
+ "lastModified": "2026-12-19T00:55:14Z",
+ "pages": [
+  {
+   "id": "2:2",
+   "name": "Page 2"
+  }
+ ],
+ "nodes": {
+  "2:2": {
+   "document": {
+    "id": "2:2",
+    "name": "Page 2",
+    "type": "CANVAS",
+    "children": [
+     {
+      "id": "3:5",
+      "name": "44",
+      "type": "FRAME",
+      "children": [
+       {
+        "id": "3:6",
+        "name": "image",
+        "type": "FRAME",
+        "children": [
+         {
+          "id": "3:7",
+          "name": "unsplash:fn--TuQvBZ0",
+          "type": "RECTANGLE",
+          "absoluteBoundingBox": {
+           "x": 577.0,
+           "y": -123.0,
+           "width": 801.0,
+           "height": 796.0
+          }
+         },
+         {
+          "id": "3:8",
+          "name": "Number",
+          "type": "FRAME",
+          "children": [
+           {
+            "id": "3:9",
+            "name": "256B+",
+            "type": "TEXT",
+            "absoluteBoundingBox": {
+             "x": 1175.5,
+             "y": 94.0,
+             "width": 163.0,
+             "height": 70.0
+            },
+            "characters": "256B+"
+           },
+           {
+            "id": "3:10",
+            "name": "Lorem ipsum dolor sit",
+            "type": "TEXT",
+            "absoluteBoundingBox": {
+             "x": 1154.0,
+             "y": 170.0,
+             "width": 206.0,
+             "height": 24.0
+            },
+            "characters": "Lorem ipsum dolor sit"
+           }
+          ],
+          "absoluteBoundingBox": {
+           "x": 1138.0,
+           "y": 94.0,
+           "width": 238.0,
+           "height": 100.0
+          }
+         },
+         {
+          "id": "3:11",
+          "name": "Number",
+          "type": "FRAME",
+          "children": [
+           {
+            "id": "3:12",
+            "name": "986K+",
+            "type": "TEXT",
+            "absoluteBoundingBox": {
+             "x": 794.0,
+             "y": 478.0,
+             "width": 184.0,
+             "height": 70.0
+            },
+            "characters": "986K+"
+           },
+           {
+            "id": "3:13",
+            "name": "Lorem ipsum dolor sit",
+            "type": "TEXT",
+            "absoluteBoundingBox": {
+             "x": 783.0,
+             "y": 554.0,
+             "width": 206.0,
+             "height": 24.0
+            },
+            "characters": "Lorem ipsum dolor sit"
+           }
+          ],
+          "absoluteBoundingBox": {
+           "x": 767.0,
+           "y": 478.0,
+           "width": 238.0,
+           "height": 100.0
+          }
+         }
+        ],
+        "absoluteBoundingBox": {
+         "x": 577.0,
+         "y": -123.0,
+         "width": 801.0,
+         "height": 796.0
+        }
+       },
+       {
+        "id": "3:14",
+        "name": "Circle bg",
+        "type": "GROUP",
+        "children": [
+         {
+          "id": "3:15",
+          "name": "Ellipse 170",
+          "type": "ELLIPSE",
+          "absoluteBoundingBox": {
+           "x": 44.0,
+           "y": 129.0,
+           "width": 218.0,
+           "height": 218.0
+          }
+         },
+         {
+          "id": "3:16",
+          "name": "Ellipse 171",
+          "type": "ELLIPSE",
+          "absoluteBoundingBox": {
+           "x": 66.89012908935547,
+           "y": 151.89041137695312,
+           "width": 172.22000122070312,
+           "height": 172.22000122070312
+          }
+         }
+        ],
+        "absoluteBoundingBox": {
+         "x": 44.0,
+         "y": 129.0,
+         "width": 218.0,
+         "height": 218.0
+        }
+       },
+       {
+        "id": "3:17",
+        "name": "Content",
+        "type": "FRAME",
+        "children": [
+         {
+          "id": "3:18",
+          "name": "Go beyond and create your space",
+          "type": "TEXT",
+          "absoluteBoundingBox": {
+           "x": 64.0,
+           "y": 213.0,
+           "width": 639.0,
+           "height": 184.0
+          },
+          "characters": "Go beyond and create your space"
+         },
+         {
+          "id": "3:19",
+          "name": "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Cursus imperdiet sed idt.",
+          "type": "TEXT",
+          "absoluteBoundingBox": {
+           "x": 64.0,
+           "y": 421.0,
+           "width": 591.0,
+           "height": 66.0
+          },
+          "characters": "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Cursus imperdiet sed idt."
+         },
+         {
+          "id": "3:20",
+          "name": "Primary button",
+          "type": "FRAME",
+          "children": [
+           {
+            "id": "3:21",
+            "name": "Contact us",
+            "type": "TEXT",
+            "absoluteBoundingBox": {
+             "x": 104.0,
+             "y": 535.0,
+             "width": 135.0,
+             "height": 18.0
+            },
+            "characters": "Get started"
+           }
+          ],
+          "absoluteBoundingBox": {
+           "x": 64.0,
+           "y": 511.0,
+           "width": 215.0,
+           "height": 66.0
+          }
+         }
+        ],
+        "absoluteBoundingBox": {
+         "x": 64.0,
+         "y": 213.0,
+         "width": 639.0,
+         "height": 364.0
+        }
+       },
+       {
+        "id": "3:22",
+        "name": "Card",
+        "type": "FRAME",
+        "children": [
+         {
+          "id": "3:23",
+          "name": "Frame 14403",
+          "type": "FRAME",
+          "children": [
+           {
+            "id": "3:24",
+            "name": "Icons",
+            "type": "FRAME",
+            "children": [
+             {
+              "id": "3:25",
+              "name": "Vector",
+              "type": "VECTOR",
+              "absoluteBoundingBox": {
+               "x": 85.0,
+               "y": 746.0,
+               "width": 32.0,
+               "height": 32.0
+              }
+             },
+             {
+              "id": "3:26",
+              "name": "Vector",
+              "type": "VECTOR",
+              "absoluteBoundingBox": {
+               "x": 85.0,
+               "y": 746.0,
+               "width": 32.0,
+               "height": 32.0
+              }
+             },
+             {
+              "id": "3:27",
+              "name": "Vector",
+              "type": "VECTOR",
+              "absoluteBoundingBox": {
+               "x": 87.66666412353516,
+               "y": 748.6666870117188,
+               "width": 26.666667938232422,
+               "height": 25.33333396911621
+              }
+             }
+            ],
+            "absoluteBoundingBox": {
+             "x": 85.0,
+             "y": 746.0,
+             "width": 32.0,
+             "height": 32.0
+            }
+           },
+           {
+            "id": "3:28",
+            "name": "Title",
+            "type": "TEXT",
+            "absoluteBoundingBox": {
+             "x": 85.0,
+             "y": 794.0,
+             "width": 62.0,
+             "height": 30.0
+            },
+            "characters": "Title"
+           },
+           {
+            "id": "3:29",
+            "name": "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Cursus imperdiet sed id elementum.",
+            "type": "TEXT",
+            "absoluteBoundingBox": {
+             "x": 85.0,
+             "y": 840.0,
+             "width": 266.0,
+             "height": 96.0
+            },
+            "characters": "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Cursus imperdiet sed id elementum."
+           }
+          ],
+          "absoluteBoundingBox": {
+           "x": 63.0,
+           "y": 722.0,
+           "width": 310.0,
+           "height": 238.0
+          }
+         },
+         {
+          "id": "3:30",
+          "name": "Frame 14404",
+          "type": "FRAME",
+          "children": [
+           {
+            "id": "3:31",
+            "name": "Icons",
+            "type": "FRAME",
+            "children": [
+             {
+              "id": "3:32",
+              "name": "Vector",
+              "type": "VECTOR",
+              "absoluteBoundingBox": {
+               "x": 419.0,
+               "y": 746.0,
+               "width": 32.0,
+               "height": 32.0
+              }
+             },
+             {
+              "id": "3:33",
+              "name": "Vector",
+              "type": "VECTOR",
+              "absoluteBoundingBox": {
+               "x": 419.0,
+               "y": 746.0,
+               "width": 32.0,
+               "height": 32.0
+              }
+             },
+             {
+              "id": "3:34",
+              "name": "Vector",
+              "type": "VECTOR",
+              "absoluteBoundingBox": {
+               "x": 421.6666564941406,
+               "y": 748.6666870117188,
+               "width": 26.666667938232422,
+               "height": 25.33333396911621
+              }
+             }
+            ],
+            "absoluteBoundingBox": {
+             "x": 419.0,
+             "y": 746.0,
+             "width": 32.0,
+             "height": 32.0
+            }
+           },
+           {
+            "id": "3:35",
+            "name": "Title",
+            "type": "TEXT",
+            "absoluteBoundingBox": {
+             "x": 419.0,
+             "y": 794.0,
+             "width": 62.0,
+             "height": 30.0
+            },
+            "characters": "Title"
+           },
+           {
+            "id": "3:36",
+            "name": "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Cursus imperdiet sed id elementum.",
+            "type": "TEXT",
+            "absoluteBoundingBox": {
+             "x": 419.0,
+             "y": 840.0,
+             "width": 266.0,
+             "height": 96.0
+            },
+            "characters": "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Cursus imperdiet sed id elementum."
+           }
+          ],
+          "absoluteBoundingBox": {
+           "x": 397.0,
+           "y": 722.0,
+           "width": 310.0,
+           "height": 238.0
+          }
+         },
+         {
+          "id": "3:37",
+          "name": "Frame 14405",
+          "type": "FRAME",
+          "children": [
+           {
+            "id": "3:38",
+            "name": "Icons",
+            "type": "FRAME",
+            "children": [
+             {
+              "id": "3:39",
+              "name": "Vector",
+              "type": "VECTOR",
+              "absoluteBoundingBox": {
+               "x": 753.0,
+               "y": 746.0,
+               "width": 32.0,
+               "height": 32.0
+              }
+             },
+             {
+              "id": "3:40",
+              "name": "Vector",
+              "type": "VECTOR",
+              "absoluteBoundingBox": {
+               "x": 753.0,
+               "y": 746.0,
+               "width": 32.0,
+               "height": 32.0
+              }
+             },
+             {
+              "id": "3:41",
+              "name": "Vector",
+              "type": "VECTOR",
+              "absoluteBoundingBox": {
+               "x": 755.6666870117188,
+               "y": 748.6666870117188,
+               "width": 26.666667938232422,
+               "height": 25.33333396911621
+              }
+             }
+            ],
+            "absoluteBoundingBox": {
+             "x": 753.0,
+             "y": 746.0,
+             "width": 32.0,
+             "height": 32.0
+            }
+           },
+           {
+            "id": "3:42",
+            "name": "Title",
+            "type": "TEXT",
+            "absoluteBoundingBox": {
+             "x": 753.0,
+             "y": 794.0,
+             "width": 62.0,
+             "height": 30.0
+            },
+            "characters": "Title"
+           },
+           {
+            "id": "3:43",
+            "name": "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Cursus imperdiet sed id elementum.",
+            "type": "TEXT",
+            "absoluteBoundingBox": {
+             "x": 753.0,
+             "y": 840.0,
+             "width": 266.0,
+             "height": 96.0
+            },
+            "characters": "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Cursus imperdiet sed id elementum."
+           }
+          ],
+          "absoluteBoundingBox": {
+           "x": 731.0,
+           "y": 722.0,
+           "width": 310.0,
+           "height": 238.0
+          }
+         },
+         {
+          "id": "3:44",
+          "name": "Frame 14406",
+          "type": "FRAME",
+          "children": [
+           {
+            "id": "3:45",
+            "name": "Icons",
+            "type": "FRAME",
+            "children": [
+             {
+              "id": "3:46",
+              "name": "Vector",
+              "type": "VECTOR",
+              "absoluteBoundingBox": {
+               "x": 1087.0,
+               "y": 746.0,
+               "width": 32.0,
+               "height": 32.0
+              }
+             },
+             {
+              "id": "3:47",
+              "name": "Vector",
+              "type": "VECTOR",
+              "absoluteBoundingBox": {
+               "x": 1087.0,
+               "y": 746.0,
+               "width": 32.0,
+               "height": 32.0
+              }
+             },
+             {
+              "id": "3:48",
+              "name": "Vector",
+              "type": "VECTOR",
+              "absoluteBoundingBox": {
+               "x": 1089.6666259765625,
+               "y": 748.6666870117188,
+               "width": 26.666667938232422,
+               "height": 25.33333396911621
+              }
+             }
+            ],
+            "absoluteBoundingBox": {
+             "x": 1087.0,
+             "y": 746.0,
+             "width": 32.0,
+             "height": 32.0
+            }
+           },
+           {
+            "id": "3:49",
+            "name": "Title",
+            "type": "TEXT",
+            "absoluteBoundingBox": {
+             "x": 1087.0,
+             "y": 794.0,
+             "width": 62.0,
+             "height": 30.0
+            },
+            "characters": "Title"
+           },
+           {
+            "id": "3:50",
+            "name": "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Cursus imperdiet sed id elementum.",
+            "type": "TEXT",
+            "absoluteBoundingBox": {
+             "x": 1087.0,
+             "y": 840.0,
+             "width": 266.0,
+             "height": 96.0
+            },
+            "characters": "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Cursus imperdiet sed id elementum."
+           }
+          ],
+          "absoluteBoundingBox": {
+           "x": 1065.0,
+           "y": 722.0,
+           "width": 310.0,
+           "height": 238.0
+          }
+         }
+        ],
+        "absoluteBoundingBox": {
+         "x": 63.0,
+         "y": 722.0,
+         "width": 1312.0,
+         "height": 238.0
+        }
+       }
+      ],
+      "absoluteBoundingBox": {
+       "x": 0.0,
+       "y": 0.0,
+       "width": 1440.0,
+       "height": 1024.0
+      }
+     }
+    ]
+   }
+  }
+ }
+}

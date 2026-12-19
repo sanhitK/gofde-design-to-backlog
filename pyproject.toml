@@ -1,0 +1,12 @@
+[project]
+name = "d2b"
+version = "0.1.0"
+description = "Design-to-Backlog: turn a Figma design into a GitHub backlog with a small multi-agent pipeline."
+requires-python = ">=3.10"
+dependencies = ["pydantic>=2", "claude-agent-sdk"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+markers = ["live: calls real external services; excluded from CI (run with -m live)"]
+addopts = "-m 'not live'"
