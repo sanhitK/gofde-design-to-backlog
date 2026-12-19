@@ -10,8 +10,8 @@ ROOT = Path(__file__).resolve().parent.parent
 SPEC = ROOT / "specs" / "001-design-to-backlog.md"
 
 PENDING = {
-    "R-01", "R-03", "R-05", "R-06", "R-08", "R-10", "R-11", "R-12",
-    "R-13", "R-14", "R-15", "R-16", "R-17", "R-18", "R-19", "R-20",
+    "R-06", "R-08", "R-11", "R-12",
+    "R-13", "R-14", "R-16", "R-17", "R-18", "R-19", "R-20",
 }
 
 

@@ -76,3 +76,15 @@ Screen = visible top-level frame on a page (Figma convention), plus frames direc
 
 ## D21. Figma client security choices
 Validate file key and node ids against allow-list patterns before building a URL; token only in the `X-Figma-Token` header; redirects are not followed so the token cannot be forwarded to another host; response size capped; token hidden from `repr` and all error messages. These are tested with a hostile-input set, not just asserted.
+
+## D22. LLM boundary: `LLMClient` interface, lean `SdkLLMClient`
+Everything above the boundary (Author, loop) is tested with a scripted fake. The SDK client is configured by one function (`build_options`) with tests pinning the lean settings: no tools, no settings, no MCP, neutral working dir, schema output, short system prompt. SDK/CLI failures become `LLMError` carrying only the exception type name, so internal paths or tokens cannot leak into logs.
+
+## D23. Author prompts are small by construction
+Design data is flattened to one line per item, stripped of delimiter lookalikes, capped per text (120 chars) and in total (24k chars), with every screen always listed. Frame URLs are left out (templates add links later). Revisions resend only the latest draft plus the validator's errors, and skip the draft entirely if it is too large (an attack-sized draft is never echoed back). Trade-off: very large designs lose some text detail, which the report should surface.
+
+## D24. Loop semantics
+One retry per cycle on an LLM failure that does not consume a cycle; the budget is checked before every call including retries; invalid or missing structured output is a validation error, not a crash; programming errors still propagate. Only `DONE` carries a draft, so `publishable` cannot be true for any other status.
+
+## D25. First live measurement (real Figma file, Haiku)
+DONE in 1 cycle, 3,521 tokens (2 in, 1,367 out, 2,152 cache-create), $0.0013, 4 stories with 2 criteria each. About 5x fewer tokens than a single default-config call (~17k). Caveat: one sample, one screen; story quality (e.g. "Replace placeholder content" is a design-hygiene item, not a feature) still needs a human read.

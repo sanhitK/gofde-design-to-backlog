@@ -29,7 +29,7 @@ Only Author uses an LLM, because only grouping and writing needs judgment. Valid
 - R-25. Malformed data (null/non-list children, non-string text, missing keys) is skipped, never a crash; input is never mutated; the file `version` is returned for cache keys (R-13); a scan makes exactly one `get_file_info` and one `get_nodes` call.
 
 ## 3. Agentic loop and DONE
-- R-01. Author produces a draft; Validator checks it. If errors, Author gets **only the error list** (not the whole history) and revises. Max `MAX_CYCLES=3`.
+- R-01. Author produces a draft; Validator checks it. If errors, Author gets **the latest draft plus the error list only** (never earlier cycles) and revises; each call is stateless. Max `MAX_CYCLES=3`.
 - R-02. **DONE** = Validator returns zero errors. Rules checked:
   - JSON matches `BacklogDraft` schema.
   - Every story has ≥2 acceptance criteria, each in Given/When/Then form.

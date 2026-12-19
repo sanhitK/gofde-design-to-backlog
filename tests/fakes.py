@@ -59,3 +59,43 @@ def canvas(id, name, children=()):
 def client_for(*canvases, version="v1"):
     return FakeFigmaClient(version=version, pages=[(c["id"], c["name"]) for c in canvases],
                            nodes={c["id"]: c for c in canvases})
+
+
+# ---- LLM doubles and builders (Author / loop tests) ----
+from d2b.llm import LLMResult, Usage  # noqa: E402
+from d2b.models import Screen  # noqa: E402
+
+GWT_A = "Given a new user When they open the app Then the welcome screen is shown"
+GWT_B = "Given the screen is open When the user taps the button Then the next screen opens"
+
+
+def make_screens(n=2, texts=("Welcome", "Get started")):
+    return [Screen(id=f"1:{i}", name=f"Screen {i}", page="P", frame_url=f"https://www.figma.com/design/K?node-id=1-{i}",
+                   texts=list(texts)) for i in range(1, n + 1)]
+
+
+def make_draft(screen_ids):
+    """A structurally valid BacklogDraft covering every screen id."""
+    return {"epics": [{"key": "E1", "title": "Core flow", "summary": "All screens", "stories": [
+        {"key": f"S{i}", "title": f"Story for {sid}", "as_a": "user", "i_want": "to use it", "so_that": "I get value",
+         "acceptance_criteria": [GWT_A, GWT_B], "screen_ids": [sid]} for i, sid in enumerate(screen_ids, 1)]}]}
+
+
+def res(structured, tokens=1000, cost=0.001):
+    half = tokens // 2
+    return LLMResult(structured=structured, usage=Usage(input_tokens=half, output_tokens=tokens - half, cost_usd=cost))
+
+
+class ScriptedLLM:
+    """Fake LLMClient: returns/raises scripted items in order; any extra call is a test failure."""
+
+    def __init__(self, *items):
+        self.items, self.calls = list(items), []
+
+    def complete(self, **kw):
+        self.calls.append(kw)
+        assert self.items, "unexpected extra LLM call"
+        item = self.items.pop(0)
+        if isinstance(item, Exception):
+            raise item
+        return item
