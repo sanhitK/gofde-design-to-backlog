@@ -88,3 +88,24 @@ One retry per cycle on an LLM failure that does not consume a cycle; the budget 
 
 ## D25. First live measurement (real Figma file, Haiku)
 DONE in 1 cycle, 3,521 tokens (2 in, 1,367 out, 2,152 cache-create), $0.0013, 4 stories with 2 criteria each. About 5x fewer tokens than a single default-config call (~17k). Caveat: one sample, one screen; story quality (e.g. "Replace placeholder content" is a design-hygiene item, not a feature) still needs a human read.
+
+## D26. Dedupe by label listing, not GitHub search
+The search API is eventually consistent and tightly rate limited, so a rerun right after a create could miss issues and duplicate them. The Planner lists issues by label `d2b` (all states) in one paginated read, which is consistent, and parses the stable-ID marker from bodies. Trade-off: the label is the contract; issues someone un-labels are no longer found (the same-kind title guard is a second net).
+
+## D27. Writes are not blindly retried
+A retried `POST` after a 502 or a dropped connection can create a second issue if the first one actually went through. The write policy retries only rate-limit rejections (not processed by GitHub); a 5xx or network error fails with "outcome unknown, rerun to resume", and the rerun's dedupe finds whatever was created. Reads retry normally. `RetryPolicy` gained `retry_statuses` and `retry_network` for this.
+
+## D28. Idempotency has two layers, and one limit
+Layer 1: stable ID in the body (hash of file key, kind, screens, normalized title). Layer 2: same-kind normalized-title match, which catches an LLM re-wording the screens but keeping a title. Limit: if the LLM is re-run and re-titles everything, new issues are created. The draft cache (R-13, not built yet) is what makes an unchanged file reuse the same draft; this is documented in R-12 instead of hidden.
+
+## D29. Resume is a first-class plan action
+Planner emits `create`, `skip` or `link` per item. `link` covers a story that was created but never attached as a sub-issue (crash between the two writes). Tested by failing every write in turn (create 1-3, link 1-2, labels) and rerunning to a complete, duplicate-free backlog.
+
+## D30. Plan keys are stable IDs, not LLM keys
+The LLM's `E1`/`S1` keys are not guaranteed unique (the Validator checks titles, not keys), so the Planner and Publisher key everything by stable ID. Two epics both called `E1` can no longer collide and link stories to the wrong parent.
+
+## D31. Render is the only text path to GitHub
+All LLM and Figma text is sanitized, the only link allowed is a Scout-built Figma frame URL, and the marker is appended after truncation, so content can neither spoof nor cut it. Tested with a fake marker, mentions, links, HTML and control characters in every field.
+
+## D32. First live dry-run of the whole pipeline
+Real Figma file, Haiku, real GitHub read: DONE in 1 cycle, 3,566 tokens, $0.0010; plan = 1 epic + 3 stories, all `create`, zero writes. Story body renders with a Figma deep link and the stable-ID marker. Observation: the Figma frame is literally named "44", so the link text is "44"; a naming check or using the first heading text would read better (future work).

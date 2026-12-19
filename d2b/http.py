@@ -2,6 +2,8 @@
 import math
 import random
 import time
+import urllib.error
+import urllib.request
 from dataclasses import dataclass, field
 from typing import Callable
 
@@ -33,6 +35,8 @@ class RetryPolicy:
     base_delay: float = 1.0
     max_delay: float = 30.0
     max_retry_after: float = 60.0
+    retry_statuses: frozenset = RETRYABLE_STATUSES  # narrow this for non-idempotent writes
+    retry_network: bool = True                      # False when a retry could duplicate a write
 
 
 def _retry_after(headers: dict) -> float | None:
@@ -63,9 +67,11 @@ def send_with_retry(
         try:
             response = send()
         except TransportError:
+            if not policy.retry_network:
+                raise HttpError("network error; the request may or may not have been processed") from None
             last, status = "network error", None
         else:
-            if response.status not in RETRYABLE_STATUSES:
+            if response.status not in policy.retry_statuses:
                 return response
             last, status = f"HTTP {response.status}", response.status
             wait = _retry_after(response.headers)
@@ -81,3 +87,25 @@ def send_with_retry(
             sleep(delay)
         wait = None
     raise HttpError(f"gave up after {policy.max_tries} attempts: {last}", status)
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Never follow redirects: an auth header must not leave the API host."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+OPENER = urllib.request.build_opener(NoRedirect)
+MAX_BYTES = 30 * 1024 * 1024
+
+
+def urllib_request_transport(method: str, url: str, headers: dict, body: bytes | None, timeout: float) -> Response:
+    request = urllib.request.Request(url, data=body, headers=headers, method=method)
+    try:
+        with OPENER.open(request, timeout=timeout) as r:
+            return Response(r.status, dict(r.headers), r.read(MAX_BYTES + 1))
+    except urllib.error.HTTPError as e:
+        return Response(e.code, dict(e.headers), e.read(MAX_BYTES + 1))
+    except (urllib.error.URLError, TimeoutError, OSError) as e:
+        raise TransportError(type(e).__name__) from None

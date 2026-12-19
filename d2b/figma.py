@@ -5,11 +5,11 @@ import urllib.error
 import urllib.request
 from typing import Callable
 
-from d2b.http import HttpError, Response, RetryPolicy, TransportError, send_with_retry
+from d2b.http import (MAX_BYTES, OPENER as _opener, HttpError, NoRedirect, Response, RetryPolicy,  # noqa: F401
+                      TransportError, send_with_retry)
 
 BASE_URL = "https://api.figma.com"
 TIMEOUT_SECONDS = 30.0
-MAX_BYTES = 30 * 1024 * 1024
 _FILE_KEY = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
 _NODE_ID = re.compile(r"^[A-Za-z0-9:;_-]{1,64}$")
 
@@ -20,16 +20,6 @@ class FigmaError(Exception):
     def __init__(self, message: str, status: int | None = None):
         super().__init__(message)
         self.status = status
-
-
-class NoRedirect(urllib.request.HTTPRedirectHandler):
-    """Never follow redirects: the token header must not leave api.figma.com."""
-
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        return None
-
-
-_opener = urllib.request.build_opener(NoRedirect)
 
 
 def urllib_transport(url: str, headers: dict, timeout: float) -> Response:

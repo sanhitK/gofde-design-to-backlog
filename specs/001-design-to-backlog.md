@@ -15,7 +15,7 @@ Each agent has one job, typed input/output (pydantic), and only the tools it nee
 | **Guard** | no | none | Clean untrusted text; flag injection-like content |
 | **Author** | **yes** | none (returns structured JSON only) | Group screens into epics; write stories + acceptance criteria |
 | **Validator** | no | none | Check Author output against rules; return error list or OK |
-| **Planner** | no | `github.search_issues` | Compute stable IDs; mark create/skip |
+| **Planner** | no | `github.list_issues`, `github.list_sub_issue_numbers` | Compute stable IDs; mark create/skip |
 | **Publisher** | no | `github.create_issue`, `github.add_sub_issue` | Write issues. Only with `--apply` |
 
 Flow: `Scout → Guard → [Author ⇄ Validator loop] → Planner → Publisher → Report`.
@@ -53,8 +53,14 @@ Assume the sanitizer can fail; defend in layers.
 ### Figma client rule
 - R-26. The Figma client validates the file key and node ids before building any URL (no path or query injection); sends the token only in the `X-Figma-Token` header, never in a URL; does not follow redirects (the token must not leave `api.figma.com`); caps response size; maps statuses to actionable `FigmaError`s (400 unsupported file type: "use a Design file", 401/403: token or access, 404: not found, 429 after retries: rate limit); fails fast instead of sleeping when `Retry-After` exceeds 60 s; and never puts the token in an error message or `repr`.
 
+### GitHub client, Planner, rendering, Publisher
+- R-27. **GitHub client:** validates owner, repo, label and issue numbers before building any URL; token only in the `Authorization` header; no redirects; response size cap; token scrubbed from every error and `repr`; statuses mapped to actionable `GitHubError`s (401/403 token or permission, 404 repo or access, 410 issues disabled, 422 rejected). A 403/429 that is a rate limit (`Retry-After`, `x-ratelimit-remaining: 0`) is retried using `Retry-After` or the reset time, failing fast beyond 60 s; a permission 403 is not retried. **Writes are not blindly retried:** only rate-limit rejections (not processed) are retried; a 5xx or network error on a write fails with "outcome unknown, rerun to resume" so a duplicate cannot be created. Reads retry normally.
+- R-28. **Planner:** refuses anything but a `DONE` loop result (no GitHub call is made). Lists existing issues once by label `d2b` across open and closed (pull requests ignored) and decides per item: `create`, `skip`, or `link` (exists but is not yet a sub-issue of its epic). Epic node ids are the union of its stories' screen ids. Creates beyond `MAX_ISSUES` are dropped, with their dependent stories, and `truncated` is reported. The plan holds the final rendered text so a dry-run shows exactly what would be written.
+- R-29. **Rendering:** all LLM and Figma text goes through `sanitize_output` with caps (title 120, body 8000); the only link in a body is the Scout's Figma frame URL; the stable-ID marker is added by the template after truncation and cannot be spoofed by content; issues get labels `d2b` and `type:epic` or `type:story`; output is deterministic.
+- R-30. **Publisher:** `apply=False` is the default and performs zero writes. Refuses a plan whose status is not `DONE`. Order: labels, then each epic, then its stories, linking each story as a sub-issue (using the child's numeric id). Writes are throttled. On the first failure it stops, reports what was created, and a rerun resumes through the Planner without duplicates.
+
 ## 6. State, idempotency, caching
-- R-12. **Stable ID** = `sha256(file_key + node_ids + title)[:12]`, in each issue body as `<!-- d2b:id=... -->`; Planner skips existing IDs. GitHub is the source of truth; no memory between runs.
+- R-12. **Stable ID** = `sha256(file_key + kind + node_ids + normalized title)[:12]`, in each issue body as `<!-- d2b:id=... -->`. Planner skips an issue whose ID exists, or whose same-kind normalized title exists (guards against LLM re-wording); closed issues count as existing. GitHub is the source of truth; no memory between runs. Note: a re-drafted (non-cached) backlog can have different titles, so idempotency across LLM reruns relies on the draft cache (R-13) plus the title guard.
 - R-13. **Cache layer** (disk, `.cache/`, gitignored):
   1. Figma: skip fetch if file `version` unchanged.
   2. Draft: key = hash(clean model + prompt version + model name); hit means **zero LLM tokens**.

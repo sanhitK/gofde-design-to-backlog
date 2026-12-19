@@ -99,3 +99,69 @@ class ScriptedLLM:
         if isinstance(item, Exception):
             raise item
         return item
+
+
+# ---- GitHub double and plan helpers (Planner / Publisher tests) ----
+from d2b.github import GitHubError  # noqa: E402
+from d2b.loop import LoopResult, Status  # noqa: E402
+from d2b.models import BacklogDraft  # noqa: E402
+
+
+def done_result(draft: dict) -> LoopResult:
+    return LoopResult(Status.DONE, BacklogDraft.model_validate(draft), cycles=1)
+
+
+class FakeGitHub:
+    """In-memory GitHub Issues with sub-issues. Records every read and write; can fail the Nth call of an op."""
+
+    def __init__(self, fail_on=None):
+        self.issues, self.sub, self.labels = [], {}, {}
+        self.reads, self.writes = [], []
+        self.fail_on, self._count = dict(fail_on or {}), {}
+
+    # -- helpers for tests --
+    def seed(self, kind, title, stable_id="0" * 12, state="open", labels=None, body=None, parent=None):
+        number = len(self.issues) + 1
+        issue = {"number": number, "id": 1000 + number, "state": state, "title": title,
+                 "body": body if body is not None else f"text\n\n<!-- d2b:id={stable_id} -->",
+                 "labels": labels if labels is not None else ["d2b", f"type:{kind}"]}
+        self.issues.append(issue)
+        if parent:
+            self.sub.setdefault(parent, set()).add(number)
+        return issue
+
+    def _tick(self, op):
+        self._count[op] = self._count.get(op, 0) + 1
+        if self.fail_on.get(op) == self._count[op]:
+            raise GitHubError(f"simulated failure in {op}", 502)
+
+    def by_title(self, title):
+        return [i for i in self.issues if i["title"] == title]
+
+    # -- GitHubClient protocol --
+    def list_issues(self, label):
+        self.reads.append(("list_issues", label))
+        return [dict(i) for i in self.issues if label in i["labels"]]
+
+    def list_sub_issue_numbers(self, number):
+        self.reads.append(("list_sub_issue_numbers", number))
+        return set(self.sub.get(number, set()))
+
+    def ensure_labels(self, labels):
+        self._tick("ensure_labels")
+        self.writes.append(("ensure_labels", dict(labels)))
+        self.labels.update(labels)
+
+    def create_issue(self, title, body, labels):
+        self._tick("create_issue")
+        number = len(self.issues) + 1
+        self.issues.append({"number": number, "id": 1000 + number, "state": "open", "title": title, "body": body,
+                            "labels": list(labels)})
+        self.writes.append(("create_issue", title))
+        return {"number": number, "id": 1000 + number}
+
+    def add_sub_issue(self, parent_number, child_id):
+        self._tick("add_sub_issue")
+        child = next(i for i in self.issues if i["id"] == child_id)
+        self.sub.setdefault(parent_number, set()).add(child["number"])
+        self.writes.append(("add_sub_issue", parent_number, child["number"]))

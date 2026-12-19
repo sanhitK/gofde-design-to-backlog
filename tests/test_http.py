@@ -123,3 +123,18 @@ def test_R_09_default_jitter_is_randomized_within_bounds():
         sleeps = []
         send_with_retry(Script(R(503), R(200)), RetryPolicy(), sleep=sleeps.append)
         assert 0.5 <= sleeps[0] <= 1.0
+
+
+# ---- configurable policy (used for non-idempotent writes) ----
+
+def test_R_09_policy_can_restrict_which_statuses_are_retried():
+    s = Script(R(503), R(200))
+    result, sleeps = run(s, RetryPolicy(retry_statuses=frozenset({429})))
+    assert result.status == 503 and s.calls == 1 and sleeps == []
+
+
+def test_R_09_policy_can_disable_network_retries():
+    s = Script(TransportError("reset"), R(200))
+    with pytest.raises(HttpError, match="network") as exc:
+        run(s, RetryPolicy(retry_network=False))
+    assert s.calls == 1 and exc.value.status is None and "processed" in str(exc.value)
