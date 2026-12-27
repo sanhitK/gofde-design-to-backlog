@@ -261,3 +261,49 @@ def test_R_27_token_never_appears_in_repr_or_errors():
         with pytest.raises(GitHubError) as exc:
             c.list_issues("d2b")
         assert TOKEN not in str(exc.value) and TOKEN not in repr(exc.value)
+
+
+def test_R_27_resolve_login_returns_the_tokens_owner():
+    from d2b.github import resolve_login
+    t = Transport(J(200, {"login": "octo", "id": 5}))
+    assert resolve_login(TOKEN, transport=t, sleep=lambda _: None) == "octo"
+    assert t.requests[0][1] == "https://api.github.com/user" and t.requests[0][2]["Authorization"] == f"Bearer {TOKEN}"
+
+
+# ---- direct fetch (read-after-write consistent) ----
+
+def test_R_27_get_issue_request_and_mapping():
+    c, t, _ = make(J(200, issue(7, ("d2b", "type:story"))))
+    got = c.get_issue(7)
+    assert got == {"number": 7, "id": 1007, "state": "open", "title": "t7", "body": "b", "labels": ["d2b", "type:story"]}
+    assert t.requests[0][0] == "GET" and t.requests[0][1] == "https://api.github.com/repos/octo/my-repo/issues/7"
+
+
+def test_R_27_get_issue_returns_none_for_a_missing_issue():
+    c, _, _ = make(J(404, {"message": "Not Found"}))
+    assert c.get_issue(7) is None
+
+
+def test_R_27_get_issue_returns_none_for_a_pull_request():
+    c, _, _ = make(J(200, issue(7, pr=True)))
+    assert c.get_issue(7) is None
+
+
+@pytest.mark.parametrize("n", [0, -1, True, "7", 1.5])
+def test_R_27_get_issue_rejects_bad_numbers_before_any_request(n):
+    c, t, _ = make(J(200, issue(1)))
+    with pytest.raises(GitHubError, match="invalid"):
+        c.get_issue(n)
+    assert t.requests == []
+
+
+def test_R_27_get_issue_other_errors_still_raise():
+    c, _, _ = make(J(403, {"message": "Resource not accessible by personal access token"}))
+    with pytest.raises(GitHubError, match="permission"):
+        c.get_issue(7)
+
+
+def test_R_27_get_issue_with_an_unexpected_shape_raises():
+    c, _, _ = make(J(200, ["not", "an", "issue"]))
+    with pytest.raises(GitHubError, match="unexpected"):
+        c.get_issue(7)

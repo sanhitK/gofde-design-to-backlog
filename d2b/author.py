@@ -10,6 +10,7 @@ from d2b.llm import LLMClient, LLMResult
 from d2b.models import BacklogDraft, Screen
 
 DEFAULT_MODEL = "claude-haiku-5-5"
+PROMPT_VERSION = "1"        # bump when prompt text or format changes: it is part of the draft cache key
 START = "<<<DESIGN_DATA"
 END = "DESIGN_DATA>>>"
 MAX_DATA_CHARS = 24_000      # ~6k tokens of design data, whatever the file size

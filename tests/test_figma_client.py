@@ -192,3 +192,62 @@ def test_R_26_scout_runs_end_to_end_over_the_http_client():
     result = Scout(c).scan(fx["file_key"])
     assert result.version == str(fx["version"])
     assert "Go beyond and create your space" in result.screens[0].texts
+
+
+@pytest.mark.parametrize("status,err", [(401, "Token has expired"), (403, "Token expired")])
+def test_R_26_expired_token_is_called_out_with_the_fix(status, err):
+    c, t, sleeps = client(J(status, {"status": status, "err": err}))
+    with pytest.raises(FigmaError, match="expired") as exc:
+        c.get_file_info(KEY)
+    assert "figma_pat" in str(exc.value) and "new" in str(exc.value) and exc.value.status == status
+    assert len(t.requests) == 1 and sleeps == []
+
+
+def test_R_26_expired_message_never_echoes_the_response_body():
+    c, _, _ = client(J(403, {"err": f"Token expired {TOKEN}"}))
+    with pytest.raises(FigmaError) as exc:
+        c.get_file_info(KEY)
+    assert TOKEN not in str(exc.value)
+
+
+# ---- transient vs permanent failures (R-35) ----
+
+def test_R_35_rate_limit_after_retries_is_figma_unavailable():
+    from d2b.figma import FigmaUnavailable
+    c, _, _ = client(J(429, {}))
+    with pytest.raises(FigmaUnavailable) as exc:
+        c.get_file_info(KEY)
+    assert exc.value.status == 429 and isinstance(exc.value, FigmaError)
+
+
+def test_R_35_long_retry_after_is_figma_unavailable_without_sleeping():
+    from d2b.figma import FigmaUnavailable
+    c, t, sleeps = client(J(429, {}, {"Retry-After": "48233"}))
+    with pytest.raises(FigmaUnavailable, match="48233"):
+        c.get_file_info(KEY)
+    assert len(t.requests) == 1 and sleeps == []
+
+
+@pytest.mark.parametrize("response", [Response(503, {}, b""), TransportError("reset")])
+def test_R_35_server_errors_and_network_failures_are_figma_unavailable(response):
+    from d2b.figma import FigmaUnavailable
+    c, _, _ = client(response)
+    with pytest.raises(FigmaUnavailable):
+        c.get_file_info(KEY)
+
+
+@pytest.mark.parametrize("status", [400, 401, 403, 404])
+def test_R_35_auth_not_found_and_unsupported_errors_are_never_unavailable(status):
+    from d2b.figma import FigmaUnavailable
+    c, _, _ = client(J(status, {"err": "nope"}))
+    with pytest.raises(FigmaError) as exc:
+        c.get_file_info(KEY)
+    assert not isinstance(exc.value, FigmaUnavailable)
+
+
+def test_R_35_input_validation_errors_are_never_unavailable():
+    from d2b.figma import FigmaUnavailable
+    c, _, _ = client(J(200, INFO))
+    with pytest.raises(FigmaError) as exc:
+        c.get_file_info("../me")
+    assert not isinstance(exc.value, FigmaUnavailable)

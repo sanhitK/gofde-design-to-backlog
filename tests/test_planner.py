@@ -167,3 +167,90 @@ def test_R_28_creates_beyond_the_cap_are_dropped_with_their_stories_and_reported
 def test_R_28_exactly_at_the_cap_is_not_truncated():
     p = plan(FakeGitHub(), _wide_draft(2, 2), max_creates=6)
     assert not p.truncated and len([i for i in p.items if i.action == "create"]) == 6
+
+
+# ---- eventually consistent listing (seen live): ledger + direct fetch ----
+
+def _first_plan():
+    return plan(FakeGitHub())
+
+
+def test_R_28_issue_missing_from_the_list_is_found_through_the_ledger():
+    first = _first_plan()
+    gh = FakeGitHub()
+    epic = gh.seed("epic", first.items[0].title, first.items[0].stable_id)
+    s1 = gh.seed("story", first.items[1].title, first.items[1].stable_id, parent=epic["number"])
+    s2 = gh.seed("story", first.items[2].title, first.items[2].stable_id, parent=epic["number"])
+    gh.hide_latest(1)                                                    # newest issue lags in the list
+    p = Planner(gh).plan(done_result(make_draft([s.id for s in SCREENS])), SCREENS, KEY, ledger={first.items[2].stable_id: s2["number"]})
+    assert [i.action for i in p.items] == ["skip", "skip", "skip"]
+    assert ("get_issue", s2["number"]) in gh.reads
+
+
+def test_R_28_the_ledger_is_only_consulted_for_issues_the_list_did_not_show():
+    first = _first_plan()
+    gh = FakeGitHub()
+    epic = gh.seed("epic", first.items[0].title, first.items[0].stable_id)
+    for it in first.items[1:]:
+        gh.seed("story", it.title, it.stable_id, parent=epic["number"])
+    ledger = {it.stable_id: n for it, n in zip(first.items, (1, 2, 3))}
+    Planner(gh).plan(done_result(make_draft([s.id for s in SCREENS])), SCREENS, KEY, ledger=ledger)
+    assert [r for r in gh.reads if r[0] == "get_issue"] == []
+
+
+def test_R_28_ledger_entry_for_a_deleted_issue_is_ignored_and_the_item_is_created():
+    first = _first_plan()
+    gh = FakeGitHub()
+    p = Planner(gh).plan(done_result(make_draft([s.id for s in SCREENS])), SCREENS, KEY, ledger={first.items[1].stable_id: 99})
+    assert p.items[1].action == "create" and ("get_issue", 99) in gh.reads
+
+
+def test_R_28_ledger_entry_whose_issue_has_a_different_marker_is_ignored():
+    first = _first_plan()
+    gh = FakeGitHub()
+    gh.seed("story", "Something unrelated", stable_id="f" * 12)
+    gh.hide_latest(1)
+    p = Planner(gh).plan(done_result(make_draft([s.id for s in SCREENS])), SCREENS, KEY, ledger={first.items[1].stable_id: 1})
+    assert p.items[1].action == "create"
+
+
+def test_R_28_ledger_entry_whose_issue_lost_the_d2b_label_is_ignored():
+    first = _first_plan()
+    gh = FakeGitHub()
+    gh.seed("story", first.items[1].title, first.items[1].stable_id, labels=["bug"])
+    p = Planner(gh).plan(done_result(make_draft([s.id for s in SCREENS])), SCREENS, KEY, ledger={first.items[1].stable_id: 1})
+    assert p.items[1].action == "create"
+
+
+def test_R_28_a_ledger_hit_for_an_unlinked_story_plans_a_link_not_a_create():
+    first = _first_plan()
+    gh = FakeGitHub()
+    epic = gh.seed("epic", first.items[0].title, first.items[0].stable_id)
+    orphan = gh.seed("story", first.items[1].title, first.items[1].stable_id)       # no parent
+    gh.hide_latest(1)
+    p = Planner(gh).plan(done_result(make_draft([s.id for s in SCREENS])), SCREENS, KEY, ledger={first.items[1].stable_id: orphan["number"]})
+    assert p.items[1].action == "link" and p.items[1].issue_id == orphan["id"] and p.items[0].number == epic["number"]
+
+
+# ---- duplicates sharing a stable id: the original (oldest) wins, whatever order GitHub lists them in ----
+
+def test_R_12_when_two_issues_share_an_id_the_oldest_is_the_one_matched_even_if_it_is_listed_last():
+    first = plan(FakeGitHub())
+    gh = FakeGitHub()
+    epic = gh.seed("epic", first.items[0].title, first.items[0].stable_id)
+    original = gh.seed("story", first.items[1].title, first.items[1].stable_id, parent=epic["number"])
+    gh.seed("story", first.items[1].title, first.items[1].stable_id, state="closed")        # the later duplicate
+    gh.seed("story", first.items[2].title, first.items[2].stable_id, parent=epic["number"])
+    gh.issues.reverse()                                                                      # GitHub lists newest first
+    p = plan(gh)
+    story = next(i for i in p.items if i.stable_id == first.items[1].stable_id)
+    assert story.number == original["number"] and story.action == "skip"
+
+
+def test_R_12_title_matches_also_prefer_the_oldest_issue():
+    gh = FakeGitHub()
+    gh.seed("story", "Story for 1:1", stable_id="1" * 12)
+    gh.seed("story", "Story for 1:1", stable_id="2" * 12)
+    gh.issues.reverse()
+    p = plan(gh)
+    assert next(i for i in p.items if i.title == "Story for 1:1").number == 1

@@ -139,9 +139,21 @@ class FakeGitHub:
         return [i for i in self.issues if i["title"] == title]
 
     # -- GitHubClient protocol --
+    def hide_latest(self, n=1):
+        """Simulate GitHub's eventually consistent list endpoint: the n newest issues are missing from list_issues
+        (direct get_issue still sees them). Seen live: an issue created seconds earlier was not listed."""
+        self.hidden = {i["number"] for i in self.issues[-n:]}
+
+    hidden = frozenset()
+
+    def get_issue(self, number):
+        self.reads.append(("get_issue", number))
+        found = next((i for i in self.issues if i["number"] == number), None)
+        return dict(found) if found else None
+
     def list_issues(self, label):
         self.reads.append(("list_issues", label))
-        return [dict(i) for i in self.issues if label in i["labels"]]
+        return [dict(i) for i in self.issues if label in i["labels"] and i["number"] not in self.hidden]
 
     def list_sub_issue_numbers(self, number):
         self.reads.append(("list_sub_issue_numbers", number))

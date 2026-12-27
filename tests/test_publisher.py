@@ -160,3 +160,33 @@ def test_R_29_hostile_llm_text_reaches_github_defanged():
         text = issue["title"] + issue["body"]
         assert "@octocat" not in text and "evil" not in text and "<script" not in text
         assert MARKER_RE.findall(issue["body"]) != ["aaaaaaaaaaaa"] and "aaaaaaaaaaaa" not in text
+
+
+# ---- on_created callback feeds the ledger (R-30) ----
+
+def test_R_30_on_created_fires_for_every_create_with_the_new_number_and_before_the_link():
+    gh = FakeGitHub()
+    seen = []
+    plan = make_plan(gh)
+
+    def note(item, number):
+        seen.append((item.key, number, len(gh.writes)))
+
+    Publisher(gh, write_delay=0.0, sleep=lambda _: None, on_created=note).publish(plan, apply=True)
+    assert [k for k, _, _ in seen] == [i.key for i in plan.items] and [n for _, n, _ in seen] == [1, 2, 3]
+    assert seen[1][2] == 3                     # labels, epic create, story create: callback ran before the story's link write
+
+
+def test_R_30_on_created_still_fires_when_the_following_link_fails():
+    gh = FakeGitHub(fail_on={"add_sub_issue": 1})
+    seen = []
+    Publisher(gh, write_delay=0.0, sleep=lambda _: None, on_created=lambda item, n: seen.append(n)).publish(make_plan(gh), apply=True)
+    assert seen == [1, 2]
+
+
+def test_R_30_on_created_is_not_called_for_skips_links_or_dry_runs():
+    gh = FakeGitHub()
+    seen = []
+    plan = make_plan(gh)
+    Publisher(gh, write_delay=0.0, sleep=lambda _: None, on_created=lambda i, n: seen.append(n)).publish(plan, apply=False)
+    assert seen == []

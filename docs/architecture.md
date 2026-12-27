@@ -17,8 +17,11 @@ flowchart TD
     FIGMA[("Figma REST API")] <--> SCOUT
     GITHUB[("GitHub Issues + sub-issues")] <--> PLAN
     PUB --> GITHUB
-    CACHE[("Disk cache<br/>file version, draft hash")] <--> SCOUT
+    CACHE[("Disk cache<br/>design by version, draft by content hash,<br/>latest-design pointer for outages")] <--> SCOUT
     CACHE <--> AUTHOR
+    LEDGER[("Ledger<br/>stable id to issue number")] <--> PLAN
+    PUB -. "records each create" .-> LEDGER
+    FIGMA -. "429 / 5xx: serve last cached design, mark STALE;<br/>--apply blocked unless --allow-stale" .-> CACHE
     ORCH --> REPORT["RunReport: status, tokens per agent, KPIs"]
 
     VALID -. "MAX_CYCLES / BUDGET / ERROR: write nothing" .-> REPORT
@@ -29,6 +32,14 @@ flowchart TD
 |---|---|---|
 | Scout, Guard, Planner, Publisher, Validator | No | Must be exact, cheap, repeatable and unit-testable |
 | Author | Yes | Grouping screens into epics and writing acceptance criteria is judgment and language work |
+
+## Resilience
+| Failure | Behavior |
+|---|---|
+| Figma or GitHub 429 / 5xx / network (reads) | Retry with `Retry-After` or backoff and jitter; a wait over 60 s fails fast |
+| Figma unavailable | Serve the last cached design, flag the run STALE, block `--apply` unless `--allow-stale`; `--offline` skips Figma |
+| GitHub write fails or outcome unknown | Not retried (no duplicates); stop, report, and the rerun resumes through the Planner |
+| GitHub list lags behind a create | Ledger plus direct fetch by issue number |
 
 ## Trust boundaries
 Figma text is untrusted → Guard (input filter) → Author prompt (data-delimited) → LLM output is untrusted → Validator → templates with `sanitize_output` → GitHub. The LLM never holds a write tool.

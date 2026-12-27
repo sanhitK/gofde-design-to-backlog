@@ -20,6 +20,7 @@ class PlanError(Exception):
 
 class GitHubReader(Protocol):
     def list_issues(self, label: str) -> list[dict]: ...
+    def get_issue(self, number: int) -> dict | None: ...
     def list_sub_issue_numbers(self, number: int) -> set[int]: ...
 
 
@@ -52,15 +53,28 @@ class Planner:
     def __init__(self, github: GitHubReader, max_creates: int = DEFAULT_MAX_ISSUES):
         self.github, self.max_creates = github, max_creates
 
-    def plan(self, result: LoopResult, screens: list[Screen], file_key: str) -> PublishPlan:
+    def plan(self, result: LoopResult, screens: list[Screen], file_key: str,
+             ledger: dict[str, int] | None = None) -> PublishPlan:
         if not result.publishable:
             raise PlanError(f"only a DONE draft can be planned (status is {result.status.value})")
         by_id = {s.id: s for s in screens}
         by_marker, by_title = self._index(self.github.list_issues(LABEL))
         sub_cache: dict[int, set[int]] = {}
 
+        ledger = ledger or {}
+
         def find(kind: str, r: Rendered) -> dict | None:
-            return by_marker.get(r.stable_id) or by_title.get((kind, normalize_title(r.title)))
+            hit = by_marker.get(r.stable_id) or by_title.get((kind, normalize_title(r.title)))
+            if hit or r.stable_id not in ledger:
+                return hit
+            # The list can lag behind recent creates: trust a direct fetch of what we created.
+            issue = self.github.get_issue(ledger[r.stable_id])
+            if issue and "d2b" in issue.get("labels", []):
+                marker = MARKER_RE.search(issue.get("body") or "")
+                if marker and marker.group(1) == r.stable_id:
+                    by_marker[r.stable_id] = {"number": issue["number"], "id": issue["id"]}
+                    return by_marker[r.stable_id]
+            return None
 
         items: list[PlanItem] = []
         for epic in result.draft.epics:
@@ -89,7 +103,7 @@ class Planner:
     def _index(issues: list[dict]) -> tuple[dict, dict]:
         by_marker: dict[str, dict] = {}
         by_title: dict[tuple[str, str], dict] = {}
-        for issue in issues:
+        for issue in sorted(issues, key=lambda i: i["number"]):  # oldest first: the original wins over later duplicates
             labels = set(issue.get("labels") or [])
             kind = "epic" if "type:epic" in labels else "story" if "type:story" in labels else None
             record = {"number": issue["number"], "id": issue["id"]}

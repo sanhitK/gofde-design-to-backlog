@@ -22,6 +22,11 @@ class FigmaError(Exception):
         self.status = status
 
 
+class FigmaUnavailable(FigmaError):
+    """Figma could not be reached or is throttling us (rate limit, 5xx, network) after retries.
+    Transient: the cache may serve its last copy. Auth, not-found and bad-input errors are never this type."""
+
+
 def urllib_transport(url: str, headers: dict, timeout: float) -> Response:
     request = urllib.request.Request(url, headers=headers)
     try:
@@ -82,8 +87,8 @@ class HttpFigmaClient:
             response = send_with_retry(lambda: self._transport(url, headers, TIMEOUT_SECONDS), self._policy, **self._extra)
         except HttpError as e:
             if e.status == 429:
-                raise FigmaError(f"Figma rate limit: {e}", 429) from None
-            raise FigmaError(f"Figma request failed: {e}", e.status) from None
+                raise FigmaUnavailable(f"Figma rate limit: {e}", 429) from None
+            raise FigmaUnavailable(f"Figma request failed: {e}", e.status) from None
         return self._parse(response)
 
     def _parse(self, response: Response) -> dict:
@@ -101,6 +106,9 @@ class HttpFigmaClient:
         if status == 400 and b"File type not supported" in response.body:
             raise FigmaError("Figma file type not supported: this is not a Design file (Make and FigJam files "
                              "are unsupported); open a Design file and use its URL", status)
+        if status in (401, 403) and b"expired" in response.body.lower():
+            raise FigmaError(f"Figma token has expired (HTTP {status}): create a new personal access token in Figma "
+                             "and update figma_pat in .env", status)
         if status in (401, 403):
             raise FigmaError(f"Figma rejected the token or file access (HTTP {status}): check the token's scopes "
                              "and that you can open the file", status)

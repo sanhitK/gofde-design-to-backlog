@@ -109,3 +109,41 @@ All LLM and Figma text is sanitized, the only link allowed is a Scout-built Figm
 
 ## D32. First live dry-run of the whole pipeline
 Real Figma file, Haiku, real GitHub read: DONE in 1 cycle, 3,566 tokens, $0.0010; plan = 1 epic + 3 stories, all `create`, zero writes. Story body renders with a Figma deep link and the stable-ID marker. Observation: the Figma frame is literally named "44", so the link text is "44"; a naming check or using the first heading text would read better (future work).
+
+## D33. Orchestrator contract
+Fixed order Scout, Guard, Author loop, Planner, Publisher; one `RunReport` returned always; an expected stage failure becomes `ERROR` plus the failed stage, never an exception; bugs still propagate (the CLI turns them into exit code 4 and prints only the exception type). Non-DONE runs make no GitHub call at all, which is stricter than "no writes" and is tested by asserting zero reads.
+
+## D34. Draft cache is keyed by design content, not file version
+Key = hash of prompt version, system prompt, model, issue cap and the cleaned screens (ids, names, text). Saving a Figma file without changing content bumps the version (Figma cache misses) but still reuses the draft, so reruns cost 0 tokens and produce identical titles, which is what makes the stable-ID dedupe hold across runs. Changing the prompt text or model invalidates it. The draft is cached the moment it is DONE, before publishing, so a partial publish resumes with the same titles.
+
+## D35. CLI hygiene
+`python -m d2b run <url-or-key>`. Dry-run by default and it says so; `--apply` is the only way to write. Figma URLs are parsed strictly (https, exact host, no userinfo, Make/FigJam rejected with advice) and normalize `node-id=2-2`. Every printed line goes through the secret redactor; internal errors print only the exception type. `.env` readable by other users triggers a warning (this fired on the real `.env`). Exit codes: 0 ok, 1 not DONE or stage error, 2 usage/config, 3 partial publish, 4 internal.
+
+## D36. Found by running it for real
+The first live CLI run hit an expired Figma token (HTTP 401/403 with `"Token expired"` in the body). The generic "check scopes" message was misleading, so expiry now gets its own message naming `figma_pat`. Lesson for the interview: mocks proved the error path worked, but only a live run showed the message was unhelpful.
+
+## D37. Correction to D26: GitHub's list endpoint is eventually consistent (found live)
+D26 assumed listing issues by label was consistent. It is not. In the first real `--apply`, a second run started seconds after the first listed 4 of the 5 issues; the newest (the last story) was missing, so the Planner created it again (#7 duplicates #6, same stable ID). Unit tests could not catch this because the fake was always consistent.
+Fix (test first, 550 tests): a local **ledger** (`stable id -> issue number`, in the cache dir, keyed by repo and Figma file) is written by the Publisher right after each create and before linking. The Planner fetches any ledger issue that the list did not show **directly by number** (`GET /issues/{n}`, read-after-write consistent) and trusts that read, but only if the issue still exists, has the `d2b` label and carries the matching marker. The fake now has `hide_latest()` to simulate the lag, with regression tests at Planner, Publisher and orchestrator level, including a test that documents the failure without a ledger.
+Limits, stated honestly: the ledger is per machine, so a different machine inside the lag window could still duplicate; the draft cache and the title guard narrow but do not close that. A stronger option for production is a server-side lock or idempotency key per run. The duplicate #7 from the live test was created before this fix and is left for the user to close.
+
+## D38. Rate limiting and duplicate-safety: what is handled, in one place
+**Rate limiting (handled at four levels)**
+1. Shared retry engine (D20): 429, 5xx and network errors are retried with `Retry-After` or exponential backoff plus jitter, max 4 tries. A `Retry-After` longer than 60 s fails fast instead of stalling the run. This mattered for real: after a day of testing, Figma asked us to wait **48,233 s (about 13 hours)**.
+2. GitHub specifics (D27): primary and secondary rate limits are told apart from permission 403s; writes are throttled between calls and are **not** blindly retried (only rate-limit rejections, which GitHub did not process), so a retry cannot create a duplicate.
+3. **Figma outage fallback (R-35):** a throttled or unreachable Figma (`FigmaUnavailable`) no longer ends the run. The cache serves the last known design (info and nodes), the run is marked STALE with the cached version, and it still plans from the cached draft at zero token cost. Auth, not-found, unsupported-type and bad-input errors are never masked. `--offline` skips Figma entirely.
+4. **Stale apply guard (R-36):** an outage fallback is not consent to write from a possibly outdated design. `--apply` is blocked (outcome `stale_blocked`, exit 1) unless `--allow-stale` is given; `--offline` counts as explicit consent.
+
+**Duplicate-safety (layers, cheapest first)**
+1. Stable ID in every issue body, plus a same-kind normalized-title guard (D28).
+2. **Ledger (D37):** a local record of `stable id -> issue number`, written right after each create and before linking. The Planner fetches ledger issues directly by number when GitHub's eventually consistent list has not caught up. This is the fix for the duplicate (#7) found in the first live run.
+3. Draft cache keyed by design content, so reruns reuse identical titles (D34).
+4. Resume as a plan action (`link`), tested by failing every write step (D29).
+5. When two issues share an ID, the **oldest** wins, regardless of list order, so a later duplicate can never displace the original.
+Known limit: the ledger is per machine; a second machine inside GitHub's lag window could still duplicate. Production would add a per-run lock or idempotency key.
+
+## D39. Design choices behind the outage fallback
+- A dedicated exception type (`FigmaUnavailable`, a subclass of `FigmaError`) separates "try the cache" from "tell the user", so the cache layer cannot accidentally hide a bad token or a wrong file key.
+- The cache stores a "latest" pointer for file info and for each set of node ids, in addition to the per-version entries, so an outage can be served even when the version number cannot be fetched.
+- Verified live during the real rate limit: dry run served the cached design with 0 tokens and a STALE banner; `--apply` was blocked with exit code 1 and nothing written. The pointer was rebuilt by hand once for this check because the earlier cache predated the feature; fresh runs write it automatically.
+- Duplicate #7 from the first live run was closed as "not planned" after the fix.

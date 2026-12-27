@@ -74,17 +74,34 @@ class HttpGitHubClient:
             if not isinstance(data, list):
                 raise GitHubError("unexpected response shape from GitHub (issues)")
             for item in data:
-                if not isinstance(item, dict) or "pull_request" in item:
-                    continue
-                if not (_is_int(item.get("number")) and _is_int(item.get("id"))):
-                    continue
-                labels = [(x.get("name") if isinstance(x, dict) else x) for x in item.get("labels") or []]
-                out.append({"number": item["number"], "id": item["id"], "state": str(item.get("state", "")),
-                            "title": str(item.get("title", "")), "body": item.get("body") or "",
-                            "labels": [x for x in labels if isinstance(x, str)]})
+                compact = self._compact(item)
+                if compact:
+                    out.append(compact)
             if len(data) < PER_PAGE:
                 break
         return out
+
+    def get_issue(self, number: int) -> dict | None:
+        """Direct fetch by number: unlike the list endpoint it is read-after-write consistent."""
+        n = _number(number, "issue number")
+        response = self._request("GET", f"{self._base()}/issues/{n}")
+        if response.status == 404:
+            return None
+        data = self._data(response)
+        if not isinstance(data, dict):
+            raise GitHubError("unexpected response shape from GitHub (issue)")
+        return self._compact(data)
+
+    @staticmethod
+    def _compact(item: Any) -> dict | None:
+        if not isinstance(item, dict) or "pull_request" in item:
+            return None
+        if not (_is_int(item.get("number")) and _is_int(item.get("id"))):
+            return None
+        labels = [(x.get("name") if isinstance(x, dict) else x) for x in item.get("labels") or []]
+        return {"number": item["number"], "id": item["id"], "state": str(item.get("state", "")),
+                "title": str(item.get("title", "")), "body": item.get("body") or "",
+                "labels": [x for x in labels if isinstance(x, str)]}
 
     def list_sub_issue_numbers(self, number: int) -> set[int]:
         n = _number(number, "issue number")
@@ -207,6 +224,12 @@ class HttpGitHubClient:
         if write and status >= 500:
             raise GitHubError(f"GitHub returned HTTP {status} on a write; the outcome is unknown, rerun to resume", status)
         raise GitHubError(f"GitHub returned HTTP {status}", status)
+
+
+
+def resolve_login(token: str, **kwargs) -> str:
+    """The GitHub login the token belongs to; the repo owner is derived from it."""
+    return HttpGitHubClient(token, "me", "me", **kwargs).get_login()
 
 
 _BAD = object()

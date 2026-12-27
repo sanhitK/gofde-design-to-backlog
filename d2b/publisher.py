@@ -39,8 +39,8 @@ class PublishResult:
 
 class Publisher:
     def __init__(self, github: GitHubWriter, *, write_delay: float = DEFAULT_WRITE_DELAY,
-                 sleep: Callable[[float], None] = time.sleep):
-        self.github, self.write_delay, self._sleep = github, write_delay, sleep
+                 sleep: Callable[[float], None] = time.sleep, on_created: Callable | None = None):
+        self.github, self.write_delay, self._sleep, self._on_created = github, write_delay, sleep, on_created
         self._wrote = False
 
     def publish(self, plan: PublishPlan, apply: bool = False) -> PublishResult:
@@ -60,6 +60,8 @@ class Publisher:
                 if item.action == "create":
                     made = self._write(lambda i=item: self.github.create_issue(i.title, i.body, i.labels))
                     result.created.append({"key": item.key, "kind": item.kind, "number": made["number"]})
+                    if self._on_created:  # record before linking, so a failed link still leaves a ledger entry
+                        self._on_created(item, made["number"])
                     number, child_id = made["number"], made["id"]
                 else:  # link an existing, unlinked issue
                     number, child_id = item.number, item.issue_id
