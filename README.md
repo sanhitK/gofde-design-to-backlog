@@ -28,6 +28,7 @@ flowchart LR
 | Validator | no | Check schema, Given/When/Then, screen coverage, duplicates, caps |
 | Planner | no | Decide create / skip / link per item using stable IDs |
 | Publisher | no | Create issues and sub-issues, only with `--apply` |
+| Verify (separate command) | no | Audit the published backlog against the design |
 
 Terminal statuses: `DONE`, `MAX_CYCLES`, `BUDGET`, `ERROR`. Only `DONE` is publishable. Full diagram and trust boundaries: [docs/architecture.md](docs/architecture.md).
 
@@ -65,6 +66,9 @@ python -m d2b run "https://www.figma.com/design/<key>/Name?node-id=2-2"
 # Create the issues
 python -m d2b run <file_key> --apply
 
+# Audit the published backlog against the design (read-only, no LLM, no tokens)
+python -m d2b verify <file_key> [--min-text-coverage 0.5] [--offline] [--json]
+
 # Re-render a past run
 python -m d2b report <run_id>
 ```
@@ -80,7 +84,9 @@ python -m d2b report <run_id>
 | `--allow-stale` | Let `--apply` use a cached design served during a Figma outage |
 | `--no-cache`, `--cache-dir`, `--runs-dir`, `--env-file`, `--json` | Housekeeping |
 
-**Exit codes:** 0 ok · 1 not DONE, a stage error, or apply blocked on a stale design · 2 usage or config · 3 partial publish (rerun to resume) · 4 internal error.
+**Exit codes (`run`):** 0 ok · 1 not DONE, a stage error, or apply blocked on a stale design · 2 usage or config · 3 partial publish (rerun to resume) · 4 internal error.
+
+**`verify`** re-reads the design and the GitHub issues and reports PASS or FAIL. Errors: a screen no story covers, a story with fewer than two Given/When/Then criteria, a story that is not a sub-issue of an epic, an epic with no stories, or no backlog at all. Warnings: a story linking a node that left the design, duplicate stable IDs, and design text not mentioned in its stories. The text check is a lexical heuristic, because criteria are LLM paraphrases, so it warns unless you set `--min-text-coverage`. Exit codes: 0 pass · 1 gaps found or could not verify · 2 usage or config · 4 internal error.
 
 Sample dry-run result on a one-screen design: status `DONE`, 3,468 tokens (about $0.0013), plan of 1 epic and 3 stories.
 
@@ -96,21 +102,21 @@ Sample dry-run result on a one-screen design: status `DONE`, 3,468 tokens (about
 ## Testing
 
 ```bash
-python -m pytest            # 590 offline tests, no network
+python -m pytest            # 626 offline tests, no network
 python -m pytest -m live    # 4 live tests against real services
 ```
 
-Development was spec-driven and test-first. The spec ([specs/001-design-to-backlog.md](specs/001-design-to-backlog.md)) has 36 rules (`R-01` to `R-36`). Tests are named `test_R_xx_*`, and `tests/test_traceability.py` fails if a rule has no test, apart from two documentation-only rules. Tests cover happy paths and adversarial cases (injection strings, homoglyphs, malformed model output, 429s, partial failures, token leakage). Fakes stand in for Figma, GitHub and the LLM.
+Development was spec-driven and test-first. The spec ([specs/001-design-to-backlog.md](specs/001-design-to-backlog.md)) has 41 rules (`R-01` to `R-41`). Tests are named `test_R_xx_*`, and `tests/test_traceability.py` fails if a rule has no test, apart from two documentation-only rules. Tests cover happy paths and adversarial cases (injection strings, homoglyphs, malformed model output, 429s, partial failures, token leakage). Fakes stand in for Figma, GitHub and the LLM.
 
 ## Layout
 
 ```
 d2b/           models, guard, validator, scout, figma, author, llm, loop,
                render, planner, publisher, github, http, cache, ledger,
-               config, refs, report, orchestrator, cli
+               config, refs, report, verifier, orchestrator, cli
 tests/         offline unit tests, fakes, fixture; live tests are marked `live`
-specs/         spec-driven development: rules R-01..R-36
-docs/          architecture.md, decision-log.md (D1..D39), prompt-examples.md
+specs/         spec-driven development: rules R-01..R-41
+docs/          architecture.md, decision-log.md (D1..D40), prompt-examples.md
 CLAUDE.md      working rules for Claude Code in this repo
 ```
 
@@ -128,6 +134,7 @@ CLAUDE.md      working rules for Claude Code in this repo
 | Guardrails and injection | `d2b/guard.py`, `render.py`, decision log D6, D16, D31 |
 | Security (keys) | `d2b/config.py`, `figma.py`, `github.py` |
 | Token usage and KPIs | `d2b/report.py` |
+| Does the backlog cover the design? | `d2b verify`, `d2b/verifier.py` (D40) |
 | Design choices and rationale | `docs/decision-log.md`, `docs/prompt-examples.md` |
 
 ## Scaling and deployment path
@@ -141,6 +148,7 @@ CLAUDE.md      working rules for Claude Code in this repo
 - The ledger is per machine; a second machine relies on the stable-ID check and list endpoint.
 - LLM quality has been sampled only once live, on a one-screen file. Output can read as design hygiene rather than product features when frames are poorly named.
 - The Guard is pattern-based and can be bypassed; that is why later layers do not trust it.
+- `verify` proves traceability (every screen and, heuristically, every text maps to a story), not that the criteria are correct.
 - Repeated text is deduplicated, so repeat counts are lost.
 - No GitHub Projects board yet (labels and sub-issues only).
 - Two spec rules (R-18, R-20) are documentation rules without tests.

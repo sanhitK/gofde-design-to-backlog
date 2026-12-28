@@ -27,10 +27,13 @@ flowchart TD
     VALID -. "MAX_CYCLES / BUDGET / ERROR: write nothing" .-> REPORT
 ```
 
+## Verify (post-publish audit)
+`d2b verify` is a separate read-only path: Scout (cached design) + GitHub reads (issues, ledger, sub-issues) → `verify_backlog` → PASS or FAIL with findings. No LLM, no writes. It checks screen coverage, issue structure and (heuristically) design-text coverage. See D40.
+
 ## Which steps use an LLM, and why
 | Step | LLM | Why |
 |---|---|---|
-| Scout, Guard, Planner, Publisher, Validator | No | Must be exact, cheap, repeatable and unit-testable |
+| Scout, Guard, Planner, Publisher, Validator, Verify | No | Must be exact, cheap, repeatable and unit-testable |
 | Author | Yes | Grouping screens into epics and writing acceptance criteria is judgment and language work |
 
 ## Resilience

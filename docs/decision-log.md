@@ -147,3 +147,12 @@ Known limit: the ledger is per machine; a second machine inside GitHub's lag win
 - The cache stores a "latest" pointer for file info and for each set of node ids, in addition to the per-version entries, so an outage can be served even when the version number cannot be fetched.
 - Verified live during the real rate limit: dry run served the cached design with 0 tokens and a STALE banner; `--apply` was blocked with exit code 1 and nothing written. The pointer was rebuilt by hand once for this check because the earlier cache predated the feature; fresh runs write it automatically.
 - Duplicate #7 from the first live run was closed as "not planned" after the fix.
+
+## D40. Verify: a read-only audit that closes the loop after publishing
+**Problem:** the Validator checks coverage on the *draft*, before publishing. Nothing checked the backlog that actually exists on GitHub, or noticed that the design had changed since.
+**Decision:** `d2b verify` (R-37..R-41), no LLM, no writes, zero tokens. It re-reads the design (same Scout and cache, so `--offline` and stale-if-error work) and the `d2b` issues, and attributes issues to a file by the Figma links the Publisher already puts in each body, so no new storage or state was needed.
+**Exact checks (errors):** every screen is linked from a story; each story has at least two Given/When/Then criteria; each story is a sub-issue of an epic; each epic has stories. **Warnings:** a story links a node that left the design; duplicate stable IDs (it found our closed duplicate #7 on the first live run); design text not mentioned.
+**Heuristic, said plainly:** element coverage is lexical (does the design text appear in the stories for that screen), because the criteria are LLM paraphrases. It warns by default; `--min-text-coverage` makes it a gate. It measures traceability, not correctness. Whether the criteria are *right* still needs a human or a stronger evaluation.
+**Reuse of earlier fixes:** it uses the ledger plus a direct fetch (D37) so GitHub's lagging list cannot look like a coverage gap, and a read failure is an error, never a pass.
+**Why not an LLM judge:** it would add cost and an injection surface to a check that must be trustworthy. A judge could be a later, optional layer on top.
+

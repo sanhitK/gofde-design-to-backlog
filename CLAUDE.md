@@ -11,6 +11,7 @@ Design-to-Backlog (`d2b`): turns a Figma Design file into a GitHub backlog (epic
 - Python: `../.venv/bin/python` (3.12; the venv lives one level up, in `FDE/.venv`)
 - Tests: `../.venv/bin/python -m pytest` (offline; `-m live` runs real-service tests)
 - Run: `../.venv/bin/python -m d2b run <figma file key or url> [--apply]` (dry run by default; see README)
+- Audit: `../.venv/bin/python -m d2b verify <file key or url>` (read-only, no LLM)
 
 ## Workflow rules
 - **TDD:** write the failing `test_R_xx_*` first, then the code. Every spec rule needs a test; `tests/test_traceability.py` enforces it (shrink its `PENDING` set as rules get tests).
@@ -21,4 +22,4 @@ Design-to-Backlog (`d2b`): turns a Figma Design file into a GitHub backlog (epic
 - Keep LLM prompts and inputs minimal (token budget is a requirement, R-15).
 
 ## Layout
-`d2b/` package (models, guard, validator, scout, figma, github, http, llm, author, loop, render, planner, publisher, cache, ledger, config, refs, report, orchestrator, cli) · `tests/` · `specs/` · `docs/` (architecture, decision-log, prompt-examples) · `runs/` and `.cache/` are gitignored.
+`d2b/` package (models, guard, validator, scout, figma, github, http, llm, author, loop, render, planner, publisher, cache, ledger, config, refs, report, verifier, orchestrator, cli) · `tests/` · `specs/` · `docs/` (architecture, decision-log, prompt-examples) · `runs/` and `.cache/` are gitignored.
