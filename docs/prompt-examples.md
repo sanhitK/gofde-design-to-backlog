@@ -74,6 +74,15 @@ Not every prompt is logged here, only the turning points: where a prompt changed
 - Approval is needed before installs, and before any write to an external system.
 - Company data stays out of it: the user stated this is for learning only, and tokens never go in chat.
 
+## 11. Challenging completeness: "is it finished end to end?"
+**Prompt:** *"Are all aspects to the project end to end, from taking a Figma design link, to testing whether all GitHub issues cover all acceptance criterias of the design, finished?"*
+
+**What the assistant did:** It answered no, and said exactly where. Coverage was checked only on the draft, before publishing, and only per screen. Nothing re-read GitHub afterwards. It also pointed out that the design has no acceptance criteria of its own (the LLM writes them), so "covers the criteria" can only mean traceability. It proposed a read-only `verify` command and asked before building it.
+
+**Decision:** D40, rules R-37..R-41, built test-first. The first live run found the closed duplicate #7 and four texts no story mentions. A follow-up question ("why is text not mentioned... what about images or colors?") got an equally plain answer: the Scout reads only text, so `verify` cannot check images, colors or layout. That limit is documented, not hidden.
+
+**Lesson:** Ask "what is not covered?" and write the honest answer into the README's known limitations.
+
 ---
 
 ## Reusable patterns
@@ -83,3 +92,4 @@ Not every prompt is logged here, only the turning points: where a prompt changed
 4. **Dry-run by default**, explicit opt-in for writes, and approval before touching external systems.
 5. **Test first**, name tests after spec rules, and enforce traceability.
 6. **Run it for real.** When reality disagrees with the log, fix the code and correct the log.
+7. **Ask what is not covered**, and state the limits of every check plainly.

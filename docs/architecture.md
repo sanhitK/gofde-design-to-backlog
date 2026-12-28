@@ -25,6 +25,11 @@ flowchart TD
     ORCH --> REPORT["RunReport: status, tokens per agent, KPIs"]
 
     VALID -. "MAX_CYCLES / BUDGET / ERROR: write nothing" .-> REPORT
+
+    VERIFY["d2b verify (separate command)<br/>read-only, no LLM:<br/>screen coverage, structure, text coverage"]
+    GITHUB -. "read issues + sub-issues" .-> VERIFY
+    CACHE -. "cached design" .-> VERIFY
+    VERIFY --> VREPORT["PASS / FAIL + findings"]
 ```
 
 ## Verify (post-publish audit)
