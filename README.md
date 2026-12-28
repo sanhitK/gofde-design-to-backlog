@@ -96,17 +96,18 @@ Sample dry-run result on a one-screen design: status `DONE`, 3,468 tokens (about
 - **Secrets:** read from `.env` or the environment; hidden in `repr`; redacted from logs, caches and reports; tokens are sent only in headers and never follow redirects.
 - **Rate limits and outages:** shared retry engine honors `Retry-After`, otherwise backs off with jitter (max 4 tries) and fails fast on very long waits. Writes are not blindly retried, so they cannot duplicate.
 - **No duplicates:** each issue carries a stable ID marker (hash of file, kind, nodes and title). The Planner skips existing issues (including closed ones). A local ledger covers GitHub's eventually consistent list endpoint, found during live testing.
+- **Figma limits:** a run for one page or frame (`--node` or a `node-id` URL) makes a single Figma call (D41); a whole-file scan needs two. Figma's quota can be very low on some plans, so avoid needless probing.
 - **Figma outage:** the last cached design is served and the run is flagged STALE. `--apply` is blocked unless `--allow-stale` or `--offline`.
 - **Cost:** designs cached by file version, drafts by content hash, so a rerun costs 0 tokens.
 
 ## Testing
 
 ```bash
-python -m pytest            # 626 offline tests, no network
+python -m pytest            # 643 offline tests, no network
 python -m pytest -m live    # 4 live tests against real services
 ```
 
-Development was spec-driven and test-first. The spec ([specs/001-design-to-backlog.md](specs/001-design-to-backlog.md)) has 41 rules (`R-01` to `R-41`). Tests are named `test_R_xx_*`, and `tests/test_traceability.py` fails if a rule has no test, apart from two documentation-only rules. Tests cover happy paths and adversarial cases (injection strings, homoglyphs, malformed model output, 429s, partial failures, token leakage). Fakes stand in for Figma, GitHub and the LLM.
+Development was spec-driven and test-first. The spec ([specs/001-design-to-backlog.md](specs/001-design-to-backlog.md)) has 43 rules (`R-01` to `R-43`). Tests are named `test_R_xx_*`, and `tests/test_traceability.py` fails if a rule has no test, apart from two documentation-only rules. Tests cover happy paths and adversarial cases (injection strings, homoglyphs, malformed model output, 429s, partial failures, token leakage). Fakes stand in for Figma, GitHub and the LLM.
 
 ## Layout
 
@@ -115,8 +116,8 @@ d2b/           models, guard, validator, scout, figma, author, llm, loop,
                render, planner, publisher, github, http, cache, ledger,
                config, refs, report, verifier, orchestrator, cli
 tests/         offline unit tests, fakes, fixture; live tests are marked `live`
-specs/         spec-driven development: rules R-01..R-41
-docs/          architecture.md, decision-log.md (D1..D40), prompt-examples.md
+specs/         spec-driven development: rules R-01..R-43
+docs/          architecture.md, decision-log.md (D1..D42), prompt-examples.md
 CLAUDE.md      working rules for Claude Code in this repo
 ```
 

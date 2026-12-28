@@ -142,6 +142,7 @@ def test_R_13_corrupt_or_wrong_shaped_entry_falls_back_to_the_real_call(tmp_path
 
 def test_R_13_without_a_known_version_nothing_is_cached(tmp_path):
     cache, inner = DiskCache(tmp_path), _client()
+    inner.nodes_version = False                                    # neither a prior file-info call nor a version in the response
     cc = CachingFigmaClient(inner, cache)
     cc.get_nodes("FILEKEY1", ["0:1"])
     cc.get_nodes("FILEKEY1", ["0:1"])
@@ -250,3 +251,71 @@ def test_R_35_offline_mode_without_a_cached_copy_says_what_to_do(tmp_path):
 def test_R_35_a_healthy_run_is_not_stale(tmp_path):
     _, cc = scan_with(_client(), DiskCache(tmp_path))
     assert cc.stale is False and cc.stale_version is None
+
+
+# ---- R-42: node-first scan through the cache ----
+
+def _blocked_info():
+    inner = _client()
+    inner.info_error = FigmaUnavailable("Figma rate limit (file info): server asked to retry after 357392s", 429)
+    return inner
+
+
+def scan_node(inner, cache, **kw):
+    cc = CachingFigmaClient(inner, cache, **kw)
+    return Scout(cc).scan("FILEKEY", "0:1"), cc
+
+
+def test_R_42_node_scan_works_while_the_file_info_endpoint_is_blocked_and_is_not_stale(tmp_path):
+    inner = _blocked_info()
+    result, cc = scan_node(inner, DiskCache(tmp_path))
+    assert [s.id for s in result.screens] == ["1:1"] and result.version == "v1"
+    assert inner.calls == {"get_file_info": 0, "get_nodes": 1}
+    assert cc.stale is False and (cc.hits, cc.misses) == (0, 1)
+
+
+def test_R_42_node_scan_outage_serves_the_last_cached_copy_and_flags_it_stale(tmp_path):
+    cache, inner = DiskCache(tmp_path), _client()
+    first, _ = scan_node(inner, cache)
+    inner.error = FigmaUnavailable("down", 503)
+    again, cc = scan_node(inner, cache)
+    assert again == first and cc.stale is True and cc.stale_version == "v1"
+
+
+def test_R_42_node_scan_outage_with_nothing_cached_raises_the_original_error(tmp_path):
+    inner = _client()
+    inner.error = FigmaUnavailable("down", 503)
+    with pytest.raises(FigmaUnavailable, match="down"):
+        scan_node(inner, DiskCache(tmp_path))
+
+
+def test_R_42_node_scan_never_masks_permanent_errors_with_the_cache(tmp_path):
+    cache, inner = DiskCache(tmp_path), _client()
+    scan_node(inner, cache)
+    inner.error = FigmaError("Figma token has expired (HTTP 403)", 403)
+    with pytest.raises(FigmaError, match="expired"):
+        scan_node(inner, cache)
+
+
+def test_R_42_offline_node_scan_uses_only_the_cached_copy(tmp_path):
+    cache, inner = DiskCache(tmp_path), _client()
+    first, _ = scan_node(inner, cache)
+    before = dict(inner.calls)
+    again, cc = scan_node(inner, cache, offline=True)
+    assert again == first and inner.calls == before and cc.offline and cc.stale and cc.stale_version == "v1"
+
+
+def test_R_42_offline_node_scan_without_a_cached_copy_says_what_to_do(tmp_path):
+    inner = _client()
+    with pytest.raises(FigmaError, match="offline"):
+        scan_node(inner, DiskCache(tmp_path), offline=True)
+    assert inner.calls == {"get_file_info": 0, "get_nodes": 0}
+
+
+def test_R_42_a_changed_node_is_refetched_and_the_new_version_wins(tmp_path):
+    cache, inner = DiskCache(tmp_path), _client()
+    scan_node(inner, cache)
+    inner.version = "v2"
+    inner.nodes["0:1"] = canvas("0:1", "P", [frame("1:1", "S", [text("t", "changed")])])
+    result, cc = scan_node(inner, cache)
+    assert result.version == "v2" and result.screens[0].texts == ["changed"] and cc.stale is False

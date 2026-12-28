@@ -289,3 +289,12 @@ def test_R_37_offline_says_so_and_is_not_called_an_outage(tmp_path):
     r = verify(fig, gh, cache=cache, offline=True)
     out = format_verify(r)
     assert r.ok and r.offline and not r.stale and "cached design" in out and "unavailable" not in out
+
+
+def test_R_42_verify_of_a_node_works_while_the_file_info_endpoint_is_blocked():
+    fig = design(A, B)
+    fig.nodes["1:1"] = A
+    gh = publish(fig, draft_for("1:1", "1:2"))
+    fig.info_error = FigmaUnavailable("rate limited (file info)", 429)
+    r = verify(fig, gh, node="1:1")
+    assert r.ok and not r.stale and r.screens == 1

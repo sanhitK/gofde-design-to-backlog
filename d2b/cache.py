@@ -89,26 +89,27 @@ class CachingFigmaClient:
         return info
 
     def get_nodes(self, file_key: str, ids: list[str]) -> dict:
-        version = self._versions.get(file_key)
-        if not version:
-            return self._inner.get_nodes(file_key, ids)
-        key = sha("figma", file_key, version, sorted(ids))
         latest = sha("figma-nodes-latest", file_key, sorted(ids))
-        hit = self._cache.get("figma", key)
-        if self._valid_nodes(hit):
-            self.hits += 1
-            return hit
+        version = self._versions.get(file_key)
+        if version:
+            key = sha("figma", file_key, version, sorted(ids))
+            hit = self._cache.get("figma", key)
+            if self._valid_nodes(hit):
+                self.hits += 1
+                return hit
+        elif self.offline:   # node-first scan (R-42): no file-info call happened, so serve the latest cached copy
+            return self._serve_latest_nodes(latest, FigmaError(
+                "offline mode: no cached design for this file; run once online first"))
         self.misses += 1
         try:
             result = self._inner.get_nodes(file_key, ids)
-        except FigmaUnavailable:
-            fallback = self._cache.get("figma", latest)
-            if isinstance(fallback, dict) and self._valid_nodes(fallback.get("response")):
-                self.stale, self.stale_version = True, str(fallback.get("version"))
-                return fallback["response"]
-            raise
-        if self._valid_nodes(result):
-            self._cache.put("figma", key, result)
+        except FigmaUnavailable as exc:
+            return self._serve_latest_nodes(latest, exc)
+        if not version and isinstance(result, dict) and result.get("version"):
+            version = str(result["version"])                 # node-first: the response says which version this is
+            self._versions[file_key] = version
+        if version and self._valid_nodes(result):
+            self._cache.put("figma", sha("figma", file_key, version, sorted(ids)), result)
             self._cache.put("figma", latest, {"version": version, "response": result})
         return result
 
@@ -121,6 +122,13 @@ class CachingFigmaClient:
     @staticmethod
     def _valid_nodes(value) -> bool:
         return isinstance(value, dict) and isinstance(value.get("nodes"), dict)
+
+    def _serve_latest_nodes(self, latest: str, original: Exception) -> dict:
+        fallback = self._cache.get("figma", latest)
+        if isinstance(fallback, dict) and self._valid_nodes(fallback.get("response")):
+            self.stale, self.stale_version = True, str(fallback.get("version"))
+            return fallback["response"]
+        raise original
 
     def _serve_stale_info(self, file_key: str, latest: str, original: Exception) -> dict:
         info = self._cache.get("figma", latest)

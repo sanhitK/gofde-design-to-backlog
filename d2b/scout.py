@@ -83,17 +83,22 @@ class Scout:
         self.client = client
 
     def scan(self, file_key: str, node_id: str | None = None) -> ScoutResult:
-        info = self.client.get_file_info(file_key)
-        version = str(info.get("version", ""))
         if node_id is not None:
+            # Node-first (R-42): the nodes response carries the file version, so the separately rate-limited
+            # file-info endpoint is only needed if a response lacks it.
             ids = [node_id]
+            response = self.client.get_nodes(file_key, ids)
+            version = str(response.get("version") or "") if isinstance(response, dict) else ""
+            if not version:
+                version = str(self.client.get_file_info(file_key).get("version", ""))
         else:
+            info = self.client.get_file_info(file_key)
+            version = str(info.get("version", ""))
             pages = info.get("pages") or []
             ids = [p["id"] for p in pages if isinstance(p, dict) and isinstance(p.get("id"), str)]
             if not ids:
                 raise ScoutError(f"file {file_key} has no pages to scan")
-
-        response = self.client.get_nodes(file_key, ids)
+            response = self.client.get_nodes(file_key, ids)
         nodes = response.get("nodes", {}) if isinstance(response, dict) else {}
 
         screens: list[Screen] = []

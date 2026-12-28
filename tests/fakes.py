@@ -12,16 +12,20 @@ def load_fixture(name="figma_file_zfk.json"):
 class FakeFigmaClient:
     """Implements the Scout's FigmaClient protocol from in-memory data and counts calls."""
 
-    def __init__(self, version="v1", pages=(), nodes=None, error=None):
+    def __init__(self, version="v1", pages=(), nodes=None, error=None, info_error=None, nodes_version=True):
         self.version = version
         self.pages = [{"id": i, "name": n} for i, n in pages]
         self.nodes = nodes or {}
         self.error = error
+        self.info_error = info_error          # fails only get_file_info (Figma rate limits endpoints separately)
+        self.nodes_version = nodes_version    # the real nodes response carries the file version
         self.calls = {"get_file_info": 0, "get_nodes": 0}
         self.requested_ids = []
 
     def get_file_info(self, file_key):
         self.calls["get_file_info"] += 1
+        if self.info_error:
+            raise self.info_error
         if self.error:
             raise self.error
         return {"version": self.version, "pages": self.pages}
@@ -31,7 +35,10 @@ class FakeFigmaClient:
         self.requested_ids.append(list(ids))
         if self.error:
             raise self.error
-        return {"nodes": {i: ({"document": self.nodes[i]} if i in self.nodes else None) for i in ids}}
+        out = {"nodes": {i: ({"document": self.nodes[i]} if i in self.nodes else None) for i in ids}}
+        if self.nodes_version:
+            out["version"] = self.version
+        return out
 
     @classmethod
     def from_fixture(cls, fixture=None):

@@ -251,3 +251,23 @@ def test_R_35_input_validation_errors_are_never_unavailable():
     with pytest.raises(FigmaError) as exc:
         c.get_file_info("../me")
     assert not isinstance(exc.value, FigmaUnavailable)
+
+
+# ---- R-43: errors name the endpoint ----
+
+def test_R_43_rate_limit_message_names_the_file_info_endpoint():
+    c, _, _ = client(J(429, {}, {"Retry-After": "3600"}))
+    with pytest.raises(FigmaError, match=r"rate limit \(file info\)"):
+        c.get_file_info(KEY)
+
+
+def test_R_43_rate_limit_message_names_the_nodes_endpoint():
+    c, _, _ = client(J(429, {}, {"Retry-After": "3600"}))
+    with pytest.raises(FigmaError, match=r"rate limit \(nodes\)"):
+        c.get_nodes(KEY, ["2:2"])
+
+
+def test_R_43_network_failure_names_the_endpoint_too():
+    c, _, _ = client(TransportError("timeout"))
+    with pytest.raises(FigmaError, match=r"\(nodes\)"):
+        c.get_nodes(KEY, ["2:2"])

@@ -362,3 +362,30 @@ def test_R_35_offline_mode_requires_the_cache(tmp_path):
     d = deps(tmp_path, cache=False)
     r = run_pipeline(KEY, d, settings=Settings(write_delay=0.0, offline=True))
     assert r.failed_stage == "scout" and "cache" in r.error and d.figma.calls == {"get_file_info": 0, "get_nodes": 0}
+
+
+# ---- R-42: a blocked file-info endpoint does not block a node run ----
+
+def test_R_42_a_node_run_succeeds_while_the_file_info_endpoint_is_rate_limited(tmp_path):
+    figma = FakeFigmaClient.from_fixture(FX)
+    figma.info_error = _outage()
+    d = deps(tmp_path, figma=figma)
+    r = run(d, node_id="2:2")
+    assert (r.status, r.outcome) == ("DONE", "dry_run") and r.cache["figma_stale"] is False
+    assert figma.calls["get_file_info"] == 0
+
+
+def test_R_42_apply_on_a_node_run_is_not_blocked_by_the_stale_guard_when_only_file_info_is_limited(tmp_path):
+    figma = FakeFigmaClient.from_fixture(FX)
+    figma.info_error = _outage()
+    d = deps(tmp_path, figma=figma)
+    r = run_pipeline(KEY, d, node_id="2:2", apply=True, settings=Settings(write_delay=0.0))
+    assert (r.status, r.outcome) == ("DONE", "applied") and len(d.github.issues) == 2
+
+
+def test_R_42_a_whole_file_run_still_falls_back_to_the_cache_when_file_info_is_limited(tmp_path):
+    d = deps(tmp_path)
+    run(d)
+    d.figma.info_error = _outage()
+    r = run(d)
+    assert r.outcome == "dry_run" and r.cache["figma_stale"] is True

@@ -55,7 +55,7 @@ class HttpFigmaClient:
     # ---- FigmaClient protocol ----
 
     def get_file_info(self, file_key: str) -> dict:
-        body = self._get(f"/v1/files/{self._key(file_key)}?depth=1")
+        body = self._get(f"/v1/files/{self._key(file_key)}?depth=1", "file info")
         document, version = body.get("document"), body.get("version")
         children = document.get("children") if isinstance(document, dict) else None
         if not isinstance(children, list) or version is None:
@@ -67,7 +67,7 @@ class HttpFigmaClient:
     def get_nodes(self, file_key: str, ids: list[str]) -> dict:
         if not ids or not all(isinstance(i, str) and _NODE_ID.match(i) for i in ids):
             raise FigmaError("invalid node id: use ids like '2:2'")
-        body = self._get(f"/v1/files/{self._key(file_key)}/nodes?ids={','.join(ids)}")
+        body = self._get(f"/v1/files/{self._key(file_key)}/nodes?ids={','.join(ids)}", "nodes")
         if not isinstance(body.get("nodes"), dict):
             raise FigmaError("unexpected response shape from Figma (nodes)")
         return body
@@ -80,15 +80,15 @@ class HttpFigmaClient:
             raise FigmaError("invalid file key: copy it from the Figma URL (figma.com/design/<key>/...)")
         return file_key
 
-    def _get(self, path: str) -> dict:
+    def _get(self, path: str, what: str) -> dict:
         url = BASE_URL + path
         headers = {"X-Figma-Token": self._token}
         try:
             response = send_with_retry(lambda: self._transport(url, headers, TIMEOUT_SECONDS), self._policy, **self._extra)
         except HttpError as e:
             if e.status == 429:
-                raise FigmaUnavailable(f"Figma rate limit: {e}", 429) from None
-            raise FigmaUnavailable(f"Figma request failed: {e}", e.status) from None
+                raise FigmaUnavailable(f"Figma rate limit ({what}): {e}", 429) from None
+            raise FigmaUnavailable(f"Figma request failed ({what}): {e}", e.status) from None
         return self._parse(response)
 
     def _parse(self, response: Response) -> dict:
